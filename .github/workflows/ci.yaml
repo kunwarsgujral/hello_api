@@ -31,8 +31,6 @@ jobs:
       packages: write # push to ghcr.io
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: main
       - name: Set image name
         id: image
         run: |
