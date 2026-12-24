@@ -26,7 +26,7 @@ func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		host, _ := os.Hostname()
-		writeJSON(w, map[string]string{"message": "Hello, World!", "version": version, "pod": host})
+		writeJSON(w, map[string]string{"message": "Hello from Argo CD!", "version": version, "pod": host})
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok"})

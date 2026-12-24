@@ -11,7 +11,7 @@ func TestRoutes(t *testing.T) {
 		path, body string
 		code       int
 	}{
-		{"/", "Hello, World!", 200},
+		{"/", "Hello from Argo CD!", 200},
 		{"/healthz", `"status":"ok"`, 200},
 		{"/missing", "", 404},
 	} {
