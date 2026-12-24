@@ -20,7 +20,11 @@ jobs:
           cache: false
       - run: go vet ./...
       - run: go test ./...
-      - run: helm lint chart/hello-api
+      - name: Lint the chart for each environment
+        run: |
+          for env in dev stage prod; do
+            helm lint chart/hello-api -f "chart/hello-api/values-$env.yaml" || exit 1
+          done
 
   release:
     needs: test
@@ -54,15 +58,15 @@ jobs:
           tags: |
             ${{ steps.image.outputs.name }}:${{ steps.image.outputs.sha }}
             ${{ steps.image.outputs.name }}:latest
-      - name: Point the chart at the new image
+      - name: Deploy the new image to dev
         env:
           TAG: ${{ steps.image.outputs.sha }}
         run: |
-          sed -i "s|^  tag:.*|  tag: \"${TAG}\"|" chart/hello-api/values.yaml
+          sed -i "s|^  tag:.*|  tag: \"${TAG}\"|" chart/hello-api/values-dev.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add chart/hello-api/values.yaml
+          git add chart/hello-api/values-dev.yaml
           git diff --cached --quiet && exit 0
-          git commit -m "deploy: ${TAG}"
+          git commit -m "deploy(dev): ${TAG}"
           git pull --rebase origin main
           git push origin HEAD:main

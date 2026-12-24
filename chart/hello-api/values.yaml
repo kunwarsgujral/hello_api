@@ -1,16 +1,17 @@
-replicaCount: 2
+# Defaults shared by every environment. values-<env>.yaml overrides them.
+replicaCount: 1
 
 image:
   repository: ghcr.io/kunwarsgujral/hello_api
-  # CI rewrites this line with the git commit SHA after each image push.
-  tag: "d6feae4e1e3fff76e246b1236a1dabd282daad59"
+  # Set per environment in values-<env>.yaml. Rendering fails if it is empty.
+  tag: ""
   pullPolicy: IfNotPresent
 
 service:
   type: NodePort
   port: 80
-  # Reachable at http://<any-node-ip>:30080
-  nodePort: 30080
+  # Set per environment: NodePorts are shared by the whole cluster.
+  nodePort: null
 
 resources:
   requests:
