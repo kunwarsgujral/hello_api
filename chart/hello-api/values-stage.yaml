@@ -1,8 +1,0 @@
-replicaCount: 1
-
-image:
-  # Updated by the promote workflow, copied from dev.
-  tag: "d6feae4e1e3fff76e246b1236a1dabd282daad59"
-
-service:
-  nodePort: 30082

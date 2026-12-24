@@ -1,5 +1,3 @@
 .git
 .github
-chart
-argocd
 *.md

@@ -3,7 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
-    paths-ignore: ["chart/**", "argocd/**", "**.md"]
+    paths-ignore: ["**.md"]
   pull_request:
 
 permissions:
@@ -20,11 +20,6 @@ jobs:
           cache: false
       - run: go vet ./...
       - run: go test ./...
-      - name: Lint the chart for each environment
-        run: |
-          for env in dev stage prod; do
-            helm lint chart/hello-api -f "chart/hello-api/values-$env.yaml" || exit 1
-          done
 
   release:
     needs: test
@@ -32,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: release
     permissions:
-      contents: write # commit the new image tag
+      contents: read
       packages: write # push to ghcr.io
     steps:
       - uses: actions/checkout@v7
@@ -58,7 +53,13 @@ jobs:
           tags: |
             ${{ steps.image.outputs.name }}:${{ steps.image.outputs.sha }}
             ${{ steps.image.outputs.name }}:latest
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/hello_api_config
+          ssh-key: ${{ secrets.CONFIG_DEPLOY_KEY }}
+          path: config
       - name: Deploy the new image to dev
+        working-directory: config
         env:
           TAG: ${{ steps.image.outputs.sha }}
         run: |
