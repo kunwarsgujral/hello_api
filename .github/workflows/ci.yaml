@@ -1,0 +1,68 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["chart/**", "argocd/**", "**.md"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test ./...
+      - run: helm lint chart/hello-api
+
+  release:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: release
+    permissions:
+      contents: write # commit the new image tag
+      packages: write # push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Set image name
+        id: image
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          build-args: VERSION=${{ steps.image.outputs.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.sha }}
+            ${{ steps.image.outputs.name }}:latest
+      - name: Point the chart at the new image
+        env:
+          TAG: ${{ steps.image.outputs.sha }}
+        run: |
+          sed -i "s|^  tag:.*|  tag: \"${TAG}\"|" chart/hello-api/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chart/hello-api/values.yaml
+          git diff --cached --quiet && exit 0
+          git commit -m "deploy: ${TAG}"
+          git pull --rebase origin main
+          git push origin HEAD:main
