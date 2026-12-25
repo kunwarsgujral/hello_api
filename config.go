@@ -16,6 +16,8 @@ type config struct {
 	// APIKeys may hold several keys, so that a new one can be introduced before
 	// the old one is removed. Never log these.
 	APIKeys []string
+	// UseDatabase is true when PGHOST is set.
+	UseDatabase bool
 }
 
 func envOr(name, fallback string) string {
@@ -31,6 +33,7 @@ func loadConfig() (config, error) {
 	cfg := config{
 		Environment: envOr("ENVIRONMENT", "local"),
 		Greeting:    envOr("GREETING", "Hello!"),
+		UseDatabase: os.Getenv("PGHOST") != "",
 	}
 	if err := cfg.LogLevel.UnmarshalText([]byte(envOr("LOG_LEVEL", "info"))); err != nil {
 		return config{}, fmt.Errorf("LOG_LEVEL: %w", err)
