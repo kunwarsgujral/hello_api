@@ -42,7 +42,26 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - name: Build the image for testing
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          build-args: VERSION=${{ steps.image.outputs.sha }}
+          tags: smoke-test
+      # Unit tests do not start the server, so check that the real image answers.
+      - name: Smoke test the image
+        run: |
+          docker run -d --name smoke --read-only --memory 64m -p 127.0.0.1:8080:8080 smoke-test
+          for i in $(seq 10); do
+            if curl -fsS -m 2 http://127.0.0.1:8080/healthz; then exit 0; fi
+            sleep 1
+          done
+          echo "The image did not answer on port 8080. Its log:"
+          docker logs smoke
+          exit 1
+      - name: Push the image
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
