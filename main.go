@@ -35,7 +35,7 @@ func newHandler() http.Handler {
 }
 
 func main() {
-	srv := &http.Server{Addr: ":8080", Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: ":8081", Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
 	// Metrics get their own port so they are not exposed with the public API.
 	metricsSrv := &http.Server{Addr: ":9090", Handler: newMetricsHandler(), ReadHeaderTimeout: 5 * time.Second}
 
