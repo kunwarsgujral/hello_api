@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,15 +18,15 @@ var version = "dev"
 func writeJSON(w http.ResponseWriter, body map[string]string) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(body); err != nil {
-		log.Printf("write response: %v", err)
+		slog.Error("write response", "error", err)
 	}
 }
 
-func newHandler() http.Handler {
+func newHandler(cfg config) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		host, _ := os.Hostname()
-		writeJSON(w, map[string]string{"message": "Hello from Argo CD!", "version": version, "pod": host})
+		writeJSON(w, map[string]string{"message": cfg.Greeting, "environment": cfg.Environment, "version": version, "pod": host})
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok"})
@@ -35,7 +35,14 @@ func newHandler() http.Handler {
 }
 
 func main() {
-	srv := &http.Server{Addr: ":8080", Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
+	cfg, err := loadConfig()
+	if err != nil {
+		slog.Error("invalid configuration", "error", err)
+		os.Exit(1)
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+
+	srv := &http.Server{Addr: ":8080", Handler: newHandler(cfg), ReadHeaderTimeout: 5 * time.Second}
 	// Metrics get their own port so they are not exposed with the public API.
 	metricsSrv := &http.Server{Addr: ":9090", Handler: newMetricsHandler(), ReadHeaderTimeout: 5 * time.Second}
 
@@ -44,9 +51,10 @@ func main() {
 
 	for _, server := range []*http.Server{srv, metricsSrv} {
 		go func() {
-			log.Printf("hello_api %s listening on %s", version, server.Addr)
+			slog.Info("listening", "address", server.Addr, "version", version, "environment", cfg.Environment)
 			if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-				log.Fatal(err)
+				slog.Error("server failed", "error", err)
+				os.Exit(1)
 			}
 		}()
 	}
@@ -56,7 +64,7 @@ func main() {
 	defer cancel()
 	for _, server := range []*http.Server{srv, metricsSrv} {
 		if err := server.Shutdown(shutdownCtx); err != nil {
-			log.Printf("shutdown: %v", err)
+			slog.Error("shutdown", "error", err)
 		}
 	}
 }

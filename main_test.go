@@ -1,22 +1,26 @@
 package main
 
 import (
+	"log/slog"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+var testConfig = config{Environment: "test", Greeting: "Hi from the test"}
 
 func TestRoutes(t *testing.T) {
 	for _, tc := range []struct {
 		path, body string
 		code       int
 	}{
-		{"/", "Hello from Argo CD!", 200},
+		{"/", `"message":"Hi from the test"`, 200},
+		{"/", `"environment":"test"`, 200},
 		{"/healthz", `"status":"ok"`, 200},
 		{"/missing", "", 404},
 	} {
 		rec := httptest.NewRecorder()
-		newHandler().ServeHTTP(rec, httptest.NewRequest("GET", tc.path, nil))
+		newHandler(testConfig).ServeHTTP(rec, httptest.NewRequest("GET", tc.path, nil))
 		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.body) {
 			t.Errorf("GET %s = %d %q", tc.path, rec.Code, rec.Body.String())
 		}
@@ -24,7 +28,7 @@ func TestRoutes(t *testing.T) {
 }
 
 func TestMetrics(t *testing.T) {
-	h := newHandler()
+	h := newHandler(testConfig)
 	for _, path := range []string{"/", "/no-such-page-1", "/no-such-page-2"} {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
 	}
@@ -48,5 +52,23 @@ func TestMetrics(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
 	if rec.Code != 404 {
 		t.Errorf("public port serves /metrics: %d", rec.Code)
+	}
+}
+
+func TestLoadConfig(t *testing.T) {
+	t.Setenv("ENVIRONMENT", "prod")
+	t.Setenv("GREETING", "")
+	t.Setenv("LOG_LEVEL", "debug")
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (config{Environment: "prod", Greeting: "Hello!", LogLevel: slog.LevelDebug}); cfg != want {
+		t.Errorf("got %+v, want %+v", cfg, want)
+	}
+
+	t.Setenv("LOG_LEVEL", "loud")
+	if _, err := loadConfig(); err == nil {
+		t.Error("invalid LOG_LEVEL was accepted")
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -42,7 +43,9 @@ func withMetrics(next http.Handler) http.Handler {
 			_, route, _ = strings.Cut(r.Pattern, " ")
 			route = strings.TrimSuffix(route, "{$}")
 		}
-		requestDuration.WithLabelValues(method, route, strconv.Itoa(rec.code)).Observe(time.Since(start).Seconds())
+		elapsed := time.Since(start)
+		requestDuration.WithLabelValues(method, route, strconv.Itoa(rec.code)).Observe(elapsed.Seconds())
+		slog.Debug("request", "method", r.Method, "path", r.URL.Path, "code", rec.code, "duration", elapsed.String())
 	})
 }
 
