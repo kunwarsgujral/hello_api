@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -59,16 +60,39 @@ func TestLoadConfig(t *testing.T) {
 	t.Setenv("ENVIRONMENT", "prod")
 	t.Setenv("GREETING", "")
 	t.Setenv("LOG_LEVEL", "debug")
+	t.Setenv("API_KEYS", "old, new,")
 	cfg, err := loadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (config{Environment: "prod", Greeting: "Hello!", LogLevel: slog.LevelDebug}); cfg != want {
+	if want := (config{Environment: "prod", Greeting: "Hello!", LogLevel: slog.LevelDebug, APIKeys: []string{"old", "new"}}); !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
 
 	t.Setenv("LOG_LEVEL", "loud")
 	if _, err := loadConfig(); err == nil {
 		t.Error("invalid LOG_LEVEL was accepted")
+	}
+}
+
+func TestPrivate(t *testing.T) {
+	for _, tc := range []struct {
+		name, header string
+		keys         []string
+		code         int
+	}{
+		{"first key", "old", []string{"old", "new"}, 200},
+		{"second key", "new", []string{"old", "new"}, 200},
+		{"wrong key", "nope", []string{"old", "new"}, 401},
+		{"no key sent", "", []string{"old"}, 401},
+		{"no keys configured", "", nil, 401},
+	} {
+		req := httptest.NewRequest("GET", "/private", nil)
+		req.Header.Set("X-API-Key", tc.header)
+		rec := httptest.NewRecorder()
+		newHandler(config{APIKeys: tc.keys}).ServeHTTP(rec, req)
+		if rec.Code != tc.code {
+			t.Errorf("%s: got %d, want %d", tc.name, rec.Code, tc.code)
+		}
 	}
 }

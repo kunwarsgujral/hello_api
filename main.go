@@ -31,6 +31,9 @@ func newHandler(cfg config) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /private", requireAPIKey(cfg.APIKeys, func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]string{"message": "You have a valid API key", "environment": cfg.Environment})
+	}))
 	return withMetrics(mux)
 }
 
@@ -41,6 +44,10 @@ func main() {
 		os.Exit(1)
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+
+	if len(cfg.APIKeys) == 0 {
+		slog.Warn("no API keys set, so /private rejects every request")
+	}
 
 	srv := &http.Server{Addr: ":8080", Handler: newHandler(cfg), ReadHeaderTimeout: 5 * time.Second}
 	// Metrics get their own port so they are not exposed with the public API.
